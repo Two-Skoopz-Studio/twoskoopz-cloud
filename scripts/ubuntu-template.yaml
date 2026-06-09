@@ -1,0 +1,63 @@
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: {{.Name}}
+  namespace: {{.Namespace}}
+  labels:
+    app: twoskoopz
+    vm-name: {{.Name}}
+spec:
+  running: true
+  template:
+    metadata:
+      labels:
+        kubevirt.io/domain: {{.Name}}
+    spec:
+      domain:
+        resources:
+          requests:
+            memory: {{.MemoryMiB}}M
+        cpu:
+          cores: {{.CPU}}
+        devices:
+          disks:
+            - name: rootdisk
+              disk:
+                bus: virtio
+            - name: cloudinitdisk
+              disk:
+                bus: virtio
+          interfaces:
+            - name: default
+              bridge: {}
+          rng: {}
+        features:
+          acpi: {}
+          apic: {}
+      networks:
+        - name: default
+          multus:
+            networkName: bridge-net
+      volumes:
+        - name: rootdisk
+          dataVolume:
+            name: {{.Name}}-pvc
+        - name: cloudinitdisk
+          cloudInitNoCloud:
+{{.CloudInitUserData}}
+{{.CloudInitNetworkData}}
+  dataVolumeTemplates:
+    - metadata:
+        name: {{.Name}}-pvc
+        namespace: {{.Namespace}}
+      spec:
+        source:
+          pvc:
+            namespace: {{.Namespace}}
+            name: {{.ImageName}}
+        pvc:
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: {{.StorageSize}}

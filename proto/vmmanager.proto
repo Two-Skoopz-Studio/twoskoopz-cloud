@@ -1,0 +1,187 @@
+syntax = "proto3";
+
+package vmmanager;
+
+option go_package = "github.com/Two-Skoopz-Studio/twoskoopz-cloud/proto/generated/go/vmmanager";
+
+// ---------------------------------------------------------------------------
+// VMManager service — lifecycle management for KubeVirt-backed virtual machines
+// ---------------------------------------------------------------------------
+
+service VMManager {
+    // VM lifecycle
+    rpc CreateVM   (CreateVMRequest)    returns (CreateVMResponse);
+    rpc GetVM      (GetVMRequest)       returns (GetVMResponse);
+    rpc UpdateVM   (UpdateVMRequest)    returns (UpdateVMResponse);
+    rpc StartVM    (VMNameRequest)      returns (VMStateResponse);
+    rpc StopVM     (VMNameRequest)      returns (VMStateResponse);
+    rpc RestartVM  (VMNameRequest)      returns (VMStateResponse);
+    rpc DeleteVM   (VMNameRequest)      returns (DeleteVMResponse);
+
+    // Image management (DataVolume lifecycle)
+    rpc CreateImage (CreateImageRequest)  returns (CreateImageResponse);
+    rpc ListImages  (ListImagesRequest)   returns (ListImagesResponse);
+    rpc DeleteImage (DeleteImageRequest)  returns (DeleteImageResponse);
+
+    // Pod listing
+    rpc ListPods   (ListPodsRequest)     returns (ListPodsResponse);
+}
+
+// ---------------------------------------------------------------------------
+// Domain objects
+// ---------------------------------------------------------------------------
+
+message VirtualMachine {
+    string name                = 1;
+    int32  cpu_cores           = 2;   // number of vCPUs
+    int64  memory_mib          = 3;   // memory in MiB
+    string ip_address          = 4;   // optional – static IP override
+    string cloud_init_image_url= 5;   // URL of the qcow2 / raw OS image
+    VMState state              = 6;
+    string namespace           = 7;   // k8s namespace the VM lives in
+    string id                  = 8;   // UUID from the database
+}
+
+enum VMState {
+    VM_STATE_UNSPECIFIED   = 0;
+    VM_STATE_PENDING       = 1;   // waiting for scheduling / datavolume import
+    VM_STATE_RUNNING       = 2;
+    VM_STATE_STOPPED       = 3;
+    VM_STATE_STOPPING      = 4;
+    VM_STATE_STARTING      = 5;
+    VM_STATE_RESTARTING    = 6;
+    VM_STATE_DELETING      = 7;
+    VM_STATE_ERROR         = 8;
+}
+
+// ---------------------------------------------------------------------------
+// CreateVM
+// ---------------------------------------------------------------------------
+
+message CreateVMRequest {
+    string name                = 1;
+    int32  cpu_cores           = 2;
+    int64  memory_mib          = 3;
+    string ip_address          = 4;   // optional
+    string cloud_init_image_url= 5;
+    string namespace           = 6;   // optional – defaults to "default"
+}
+
+message CreateVMResponse {
+    VirtualMachine vm = 1;
+}
+
+// ---------------------------------------------------------------------------
+// GetVM
+// ---------------------------------------------------------------------------
+
+message GetVMRequest {
+    string name      = 1;
+    string namespace = 2;   // optional
+    string id        = 3;   // UUID — when provided, name is ignored
+}
+
+message GetVMResponse {
+    VirtualMachine vm = 1;
+}
+
+// ---------------------------------------------------------------------------
+// UpdateVM
+// ---------------------------------------------------------------------------
+
+message UpdateVMRequest {
+    string name                = 1;
+    string namespace           = 2;
+    int32  cpu_cores           = 3;
+    int64  memory_mib          = 4;
+    string ip_address          = 5;
+    string cloud_init_image_url= 6;
+    string id                  = 7;   // UUID — when provided, name is ignored
+}
+
+message UpdateVMResponse {
+    VirtualMachine vm = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Start / Stop / Restart / Delete — lightweight request/response types
+// ---------------------------------------------------------------------------
+
+message VMNameRequest {
+    string name      = 1;
+    string namespace = 2;   // optional
+    string id        = 3;   // UUID — when provided, name is ignored
+}
+
+message VMStateResponse {
+    VirtualMachine vm = 1;
+}
+
+message DeleteVMResponse {
+    bool   success = 1;
+    string message = 2;   // detail when success == false
+}
+
+// ---------------------------------------------------------------------------
+// Image management
+// ---------------------------------------------------------------------------
+
+message Image {
+    string name         = 1;
+    string namespace    = 2;
+    string image_url    = 3;
+    string storage_size = 4;
+    string phase        = 5;
+    string progress     = 6;
+    int64  size_bytes   = 7;
+}
+
+message CreateImageRequest {
+    string image_url    = 1;
+    string name         = 2;  // optional – auto-derived from URL if empty
+    string namespace    = 3;  // optional – defaults to "default"
+    string storage_size = 4;  // optional – defaults to "10Gi"
+}
+
+message CreateImageResponse {
+    Image image = 1;
+}
+
+message ListImagesRequest {
+    string namespace = 1;  // optional – empty means all namespaces
+}
+
+message ListImagesResponse {
+    repeated Image images = 1;
+}
+
+message DeleteImageRequest {
+    string name      = 1;
+    string namespace = 2;  // optional – defaults to "default"
+}
+
+message DeleteImageResponse {
+    bool   success = 1;
+    string message = 2;
+}
+
+// ---------------------------------------------------------------------------
+// Pod listing
+// ---------------------------------------------------------------------------
+
+message Pod {
+    string name      = 1;
+    string namespace = 2;
+    string status    = 3;
+    string node      = 4;
+    string age       = 5;
+    string vm_name   = 6;
+}
+
+message ListPodsRequest {
+    string namespace = 1;  // optional – empty means all namespaces
+}
+
+message ListPodsResponse {
+    repeated Pod pods = 1;
+}

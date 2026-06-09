@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+
+# Build output
+api/dist/
+ui/dist/
+
+# Compiled TypeScript artifacts (in-source, pre-tsconfig fix)
+api/src/**/*.js
+api/src/**/*.d.ts
+api/src/**/*.js.map
+api/src/**/*.d.ts.map
+
+# Compiled Go binary
+controller/twoskoopz-controller
+
+# Claude Code
+.claude/
+.plans/
+
+# Environment
+.env
+.env.local
+*.env
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.idea/
+.vscode/
+*.swp
+*.swo
