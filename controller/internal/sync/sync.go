@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"log/slog"
 
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+
 	"github.com/Two-Skoopz-Studio/twoskoopz-cloud/controller/internal/database"
 	"github.com/Two-Skoopz-Studio/twoskoopz-cloud/controller/internal/kubevirt"
 )
@@ -152,9 +154,16 @@ func ImagesFromCluster(ctx context.Context, kv *kubevirt.Client, queries *databa
 		storageSize := kubevirt.DataVolumeStorageSize(&dv)
 
 		// Extract size_bytes from the DataVolume status if available.
+		// K8s quantities may be int64, float64, or string — try each.
 		var sizeBytes int64
-		if raw, found := unstructuredNestedInt64(dv.Object, "status", "progress", "total"); found {
+		if raw, found, _ := unstructured.NestedInt64(dv.Object, "status", "progress", "total"); found {
 			sizeBytes = raw
+		} else if raw, found, _ := unstructured.NestedFloat64(dv.Object, "status", "progress", "total"); found {
+			sizeBytes = int64(raw)
+		} else if raw, found, _ := unstructured.NestedString(dv.Object, "status", "progress", "total"); found {
+			if parsed, err := fmt.Sscanf(raw, "%d", &sizeBytes); err != nil || parsed != 1 {
+				sizeBytes = 0
+			}
 		}
 
 		upsertErr := queries.UpsertImage(ctx, &database.UpsertImageParams{
@@ -196,39 +205,4 @@ func ImagesFromCluster(ctx context.Context, kv *kubevirt.Client, queries *databa
 	}
 
 	return nil
-}
-
-// unstructuredNestedInt64 is a tiny helper to extract an int64 from a nested
-// unstructured map path.
-func unstructuredNestedInt64(obj map[string]interface{}, fields ...string) (int64, bool) {
-	val, found, err := unstructuredNestedField(obj, fields...)
-	if err != nil || !found {
-		return 0, false
-	}
-	switch v := val.(type) {
-	case int64:
-		return v, true
-	case float64:
-		return int64(v), true
-	case int:
-		return int64(v), true
-	}
-	return 0, false
-}
-
-func unstructuredNestedField(obj map[string]interface{}, fields ...string) (interface{}, bool, error) {
-	// Simplified version — we don't need the full k8s unstructured helper here.
-	var current interface{} = obj
-	for i, field := range fields {
-		m, ok := current.(map[string]interface{})
-		if !ok {
-			return nil, false, fmt.Errorf("field %q: not a map", fields[i])
-		}
-		val, exists := m[field]
-		if !exists {
-			return nil, false, nil
-		}
-		current = val
-	}
-	return current, true, nil
 }

@@ -7,7 +7,7 @@ metadata:
     app: twoskoopz
     vm-name: {{.Name}}
 spec:
-  running: true
+  running: {{.Running}}
   template:
     metadata:
       labels:

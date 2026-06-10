@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { grpcClient } from '../grpc-client.js';
 import { listVms as queryListVms, getVMById } from '../db.js';
-import { broadcastVMs } from '../ws-server.js';
+import { broadcastAll } from '../ws-server.js';
 
 const DEFAULT_NAMESPACE = 'default';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -50,6 +50,11 @@ export async function listVms(req: Request, res: Response, _next: NextFunction) 
 export async function getVM(req: Request, res: Response, _next: NextFunction) {
   const namespace = nsParam(req);
   const result = await grpcClient.getVM(await resolveVM(idParam(req), namespace));
+  // Normalize: the gRPC response uses "state" (proto field); REST clients expect "status".
+  const vm = (result as any).vm;
+  if (vm && vm.state !== undefined) {
+    vm.status = vm.state;
+  }
   res.json(result);
 }
 
@@ -61,9 +66,11 @@ export async function createVM(req: Request, res: Response, _next: NextFunction)
     ip_address: req.body.ip_address || '',
     cloud_init_image_url: req.body.cloud_init_image_url,
     namespace: req.body.namespace || DEFAULT_NAMESPACE,
+    username: req.body.username || '',
+    ssh_key: req.body.ssh_key || '',
   });
   res.status(201).json(result);
-  broadcastVMs();
+  broadcastAll();
 }
 
 export async function updateVM(req: Request, res: Response, _next: NextFunction) {
@@ -74,35 +81,37 @@ export async function updateVM(req: Request, res: Response, _next: NextFunction)
     memory_mib: req.body.memory_mib || 0,
     ip_address: req.body.ip_address || '',
     cloud_init_image_url: req.body.cloud_init_image_url || '',
+    username: req.body.username || '',
+    ssh_key: req.body.ssh_key || '',
   });
   res.json(result);
-  broadcastVMs();
+  broadcastAll();
 }
 
 export async function startVM(req: Request, res: Response, _next: NextFunction) {
   const namespace = nsParam(req);
   const result = await grpcClient.startVM(await resolveVM(idParam(req), namespace));
   res.json(result);
-  broadcastVMs();
+  broadcastAll();
 }
 
 export async function stopVM(req: Request, res: Response, _next: NextFunction) {
   const namespace = nsParam(req);
   const result = await grpcClient.stopVM(await resolveVM(idParam(req), namespace));
   res.json(result);
-  broadcastVMs();
+  broadcastAll();
 }
 
 export async function restartVM(req: Request, res: Response, _next: NextFunction) {
   const namespace = nsParam(req);
   const result = await grpcClient.restartVM(await resolveVM(idParam(req), namespace));
   res.json(result);
-  broadcastVMs();
+  broadcastAll();
 }
 
 export async function deleteVM(req: Request, res: Response, _next: NextFunction) {
   const namespace = nsParam(req);
   const result = await grpcClient.deleteVM(await resolveVM(idParam(req), namespace));
   res.json(result);
-  broadcastVMs();
+  broadcastAll();
 }

@@ -1,16 +1,17 @@
 import pg from 'pg';
 import { config } from './config.js';
+import { logger } from './logger.js';
 
 const { Pool } = pg;
 
-const pool = new Pool({
+export const pool = new Pool({
   connectionString: config.databaseUrl,
   max: 10,
   idleTimeoutMillis: 30_000,
 });
 
 pool.on('error', (err) => {
-  console.error('Unexpected PostgreSQL pool error:', err);
+  logger.error('Unexpected PostgreSQL pool error', { error: String(err) });
 });
 
 export interface VmRow {

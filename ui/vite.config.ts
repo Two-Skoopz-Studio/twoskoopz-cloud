@@ -9,6 +9,7 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:3000',
         ws: true,
+        timeout: 0, // disable proxy timeout for long-running SSE / VNC connections
       },
       '/health': 'http://localhost:3000',
     },

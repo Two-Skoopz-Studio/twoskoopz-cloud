@@ -52,6 +52,8 @@ export interface CreateVMRequest {
   ip_address?: string;
   cloud_init_image_url: string;
   namespace?: string;
+  username?: string;
+  ssh_key?: string;
 }
 
 export interface CreateImageRequest {
@@ -67,3 +69,4 @@ export interface UpdateVMRequest {
   ip_address?: string;
   cloud_init_image_url?: string;
 }
+

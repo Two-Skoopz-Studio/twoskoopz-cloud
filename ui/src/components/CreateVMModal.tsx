@@ -11,6 +11,8 @@ interface Props {
 
 export default function CreateVMModal({ open, images, onClose, onSubmit }: Props) {
   const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
+  const [sshKey, setSshKey] = useState('');
   const [cpuCores, setCpuCores] = useState(2);
   const [memoryMib, setMemoryMib] = useState(2048);
   const [imageUrl, setImageUrl] = useState('');
@@ -33,8 +35,12 @@ export default function CreateVMModal({ open, images, onClose, onSubmit }: Props
         cloud_init_image_url: imageUrl,
         namespace: namespace || 'default',
         ip_address: ipAddress || undefined,
+        username: username || undefined,
+        ssh_key: sshKey || undefined,
       });
       setName('');
+      setUsername('');
+      setSshKey('');
       setImageUrl('');
       setIpAddress('');
       onClose();
@@ -70,6 +76,32 @@ export default function CreateVMModal({ open, images, onClose, onSubmit }: Props
               onChange={(e) => setName(e.target.value)}
               className="w-full bg-[#0d1117] border border-[#1e293b] rounded-lg px-3 py-2 text-sm text-[#e6edf3] placeholder-[#5c6370] focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-colors"
               placeholder="my-vm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-[#e6edf3] mb-1.5">
+              Username
+            </label>
+            <input
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              className="w-full bg-[#0d1117] border border-[#1e293b] rounded-lg px-3 py-2 text-sm text-[#e6edf3] placeholder-[#5c6370] focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-colors"
+              placeholder="ubuntu"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-[#e6edf3] mb-1.5">
+              SSH Public Key
+            </label>
+            <textarea
+              rows={3}
+              value={sshKey}
+              onChange={(e) => setSshKey(e.target.value)}
+              className="w-full bg-[#0d1117] border border-[#1e293b] rounded-lg px-3 py-2 text-sm text-[#e6edf3] placeholder-[#5c6370] focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-colors resize-none font-mono text-xs"
+              placeholder="ssh-rsa AAAA... (optional)"
             />
           </div>
 

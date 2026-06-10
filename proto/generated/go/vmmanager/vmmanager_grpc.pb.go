@@ -2,7 +2,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.6.2
 // - protoc             v3.21.12
-// source: vmmanager.proto
+// source: proto/vmmanager.proto
 
 package vmmanager
 
@@ -503,5 +503,5 @@ var VMManager_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "vmmanager.proto",
+	Metadata: "proto/vmmanager.proto",
 }

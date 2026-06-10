@@ -65,6 +65,8 @@ message CreateVMRequest {
     string ip_address          = 4;   // optional
     string cloud_init_image_url= 5;
     string namespace           = 6;   // optional – defaults to "default"
+    string username            = 7;   // optional – defaults to "ubuntu"
+    string ssh_key             = 8;   // optional – public key for cloud-init
 }
 
 message CreateVMResponse {
@@ -97,6 +99,8 @@ message UpdateVMRequest {
     string ip_address          = 5;
     string cloud_init_image_url= 6;
     string id                  = 7;   // UUID — when provided, name is ignored
+    string username            = 8;   // optional
+    string ssh_key             = 9;   // optional – public key for cloud-init
 }
 
 message UpdateVMResponse {
@@ -185,3 +189,5 @@ message ListPodsRequest {
 message ListPodsResponse {
     repeated Pod pods = 1;
 }
+
+// ---------------------------------------------------------------------------

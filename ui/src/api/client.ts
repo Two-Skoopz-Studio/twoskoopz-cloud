@@ -98,3 +98,4 @@ export async function listPods(namespace?: string): Promise<{ pods: PodInfo[] }>
   const params = namespace ? `?namespace=${encodeURIComponent(namespace)}` : '';
   return request(`${POD_BASE}${params}`);
 }
+

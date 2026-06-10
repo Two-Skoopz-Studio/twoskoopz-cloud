@@ -33,8 +33,11 @@ type VMTemplateData struct {
 	MemoryMiB            int64  // memory in MiB
 	ImageName            string // name of the base DataVolume to clone from
 	StorageSize          string // PVC storage size, e.g. "10Gi"
+	Username             string // SSH username (defaults to "ubuntu" if empty)
+	SSHKey               string // optional public key for cloud-init
 	CloudInitUserData    string // rendered cloud-init user-data YAML block (indented)
 	CloudInitNetworkData string // rendered cloud-init network-data YAML block (indented)
+	Running              bool   // auto-start the VM after creation (spec.running)
 }
 
 // ---------------------------------------------------------------------------

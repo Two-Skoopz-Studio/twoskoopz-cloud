@@ -72,13 +72,9 @@ body {
 }
 
 /* ---- VNC Console -------------------------------------------------------- */
-.vnc-viewport,
-.vnc-viewport > *,
+/* noVNC canvas scaling is handled by the RFB options (scaleViewport,
+   resizeSession). Let the library control the canvas; the container
+   bounds are set via inline style on the viewport div. */
 .vnc-viewport canvas {
-  overflow: hidden !important;
-  scrollbar-width: none !important;
-}
-.vnc-viewport::-webkit-scrollbar,
-.vnc-viewport *::-webkit-scrollbar {
-  display: none !important;
+  display: block;
 }

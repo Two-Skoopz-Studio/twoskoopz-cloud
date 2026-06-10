@@ -1,11 +1,13 @@
 import http from 'http';
+import { WebSocket } from 'ws';
 import express from 'express';
 import router from './routes/index.js';
 import { errorHandler } from './middleware/index.js';
 import { config } from './config.js';
 import { closePool } from './db.js';
-import { setupWebSocket } from './ws-server.js';
+import { setupWebSocket, getWSClients } from './ws-server.js';
 import { setupVNCProxy } from './vnc-proxy.js';
+import { logger } from './logger.js';
 
 const app = express();
 app.use(express.json());
@@ -17,13 +19,19 @@ setupWebSocket(server);
 setupVNCProxy(server);
 
 server.listen(config.port, () => {
-  console.log(`API Gateway running at http://localhost:${config.port}`);
-  console.log(`WebSocket at ws://localhost:${config.port}/api/v1/vms/ws`);
-  console.log(`gRPC backend: ${config.grpcHost}:${config.grpcPort}`);
+  logger.info('API Gateway running', { port: config.port });
+  logger.info('WebSocket endpoint ready', { path: '/api/v1/vms/ws' });
+  logger.info('gRPC backend configured', { host: config.grpcHost, port: config.grpcPort });
 });
 
 async function shutdown() {
-  console.log('Shutting down...');
+  logger.info('Shutting down...');
+  // Close WebSocket connections gracefully.
+  for (const [ws] of getWSClients()) {
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.close(1001, 'Server shutting down');
+    }
+  }
   server.close();
   await closePool();
   process.exit(0);

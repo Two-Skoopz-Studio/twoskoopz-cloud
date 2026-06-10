@@ -2,6 +2,7 @@ import type { Server } from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { config } from './config.js';
 import { getVMById } from './db.js';
+import { logger } from './logger.js';
 
 /**
  * Set up a WebSocket proxy for VNC connections.
@@ -61,7 +62,7 @@ export function setupVNCProxy(server: Server) {
           if (closed) return;
 
           if (!vm) {
-            console.error(`VNC proxy: VM ${vmId} not found`);
+            logger.error('VNC proxy: VM not found', { vmId });
             browserWS.close(4001, 'VM not found');
             return;
           }
@@ -69,7 +70,7 @@ export function setupVNCProxy(server: Server) {
           const vmName = vm.name;
           const vmNamespace = vm.namespace || namespace;
 
-          console.log(`VNC proxy: connecting to controller for ${vmNamespace}/${vmName}`);
+          logger.info('VNC proxy: connecting to controller', { namespace: vmNamespace, name: vmName });
 
           const controllerURL =
             `ws://${config.grpcHost}:${config.vncPort}/vnc` +
@@ -106,16 +107,13 @@ export function setupVNCProxy(server: Server) {
             cleanup();
           });
           controllerWS.on('error', (err) => {
-            console.error(
-              `VNC proxy: controller error for ${vmNamespace}/${vmName}:`,
-              err.message,
-            );
+            logger.error('VNC proxy: controller error', { namespace: vmNamespace, name: vmName, error: err.message });
             if (!closed) browserWS.close(4002, 'Upstream connection failed');
             cleanup();
           });
         })
         .catch((err) => {
-          console.error(`VNC proxy: DB lookup failed for VM ${vmId}:`, err);
+          logger.error('VNC proxy: DB lookup failed', { vmId, error: String(err) });
           if (!closed) browserWS.close(4002, 'DB lookup failed');
           cleanup();
         });

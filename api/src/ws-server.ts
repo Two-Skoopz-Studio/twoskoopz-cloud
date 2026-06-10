@@ -92,8 +92,8 @@ export async function broadcastAll() {
   }
 }
 
-// broadcastVMs is retained for backward compatibility with existing VM mutation
-// controllers. It pushes current VM state to all connected clients.
-export async function broadcastVMs() {
-  await broadcastAll();
+// getWSClients returns the internal WebSocket clients map so callers can
+// iterate over connected clients (e.g. for graceful shutdown).
+export function getWSClients(): Map<WebSocket, ConnectionInfo> {
+  return clients;
 }

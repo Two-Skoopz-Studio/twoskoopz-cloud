@@ -3,63 +3,9 @@ import { useParams, Link } from 'react-router-dom';
 import type { VM } from '../types';
 import { getVM } from '../api/client';
 import { useVMContext } from '../context/VMContext';
+import { getStatus, formatMemory, formatDate } from '../utils';
 import VMActionBar from './VMActionBar';
 import RFB from '@novnc/novnc';
-
-const statusConfig: Record<string, { label: string; classes: string }> = {
-  VM_STATE_RUNNING: {
-    label: 'Running',
-    classes: 'bg-green-500/10 text-green-400 border border-green-500/20',
-  },
-  VM_STATE_STOPPED: {
-    label: 'Stopped',
-    classes: 'bg-[#1e293b] text-[#8b949e] border border-[#30363d]',
-  },
-  VM_STATE_STARTING: {
-    label: 'Starting',
-    classes: 'bg-blue-500/10 text-blue-400 border border-blue-500/20',
-  },
-  VM_STATE_STOPPING: {
-    label: 'Stopping',
-    classes: 'bg-amber-500/10 text-amber-400 border border-amber-500/20',
-  },
-  VM_STATE_RESTARTING: {
-    label: 'Restarting',
-    classes: 'bg-amber-500/10 text-amber-400 border border-amber-500/20',
-  },
-  VM_STATE_PENDING: {
-    label: 'Provisioning',
-    classes: 'bg-blue-500/10 text-blue-400 border border-blue-500/20 animate-pulse',
-  },
-  VM_STATE_DELETING: {
-    label: 'Deleting',
-    classes: 'bg-red-500/10 text-red-400 border border-red-500/20',
-  },
-  VM_STATE_ERROR: {
-    label: 'Error',
-    classes: 'bg-red-500/10 text-red-400 border border-red-500/20',
-  },
-};
-
-function getStatus(s: string | undefined) {
-  if (!s) return { label: 'Unknown', classes: 'bg-[#1e293b] text-[#8b949e] border border-[#30363d]' };
-  return statusConfig[s] || {
-    label: s.replace('VM_STATE_', '').replace(/_/g, ' '),
-    classes: 'bg-[#1e293b] text-[#8b949e] border border-[#30363d]',
-  };
-}
-
-function formatMemory(mib: number | string): string {
-  const n = typeof mib === 'string' ? Number(mib) : mib;
-  if (!n) return '—';
-  if (n >= 1024) return `${(n / 1024).toFixed(1)} GiB`;
-  return `${n} MiB`;
-}
-
-function formatDate(iso?: string): string {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleString();
-}
 
 /** Derive a human-friendly DataVolume name from a cloud-init image URL. */
 function deriveImageDisplayName(url: string): string {
@@ -80,6 +26,9 @@ export default function VMDetail() {
   const [fetching, setFetching] = useState(true);
   const [error, setError] = useState('');
   const [showConsole, setShowConsole] = useState(true);
+  const [vncFullscreen, setVncFullscreen] = useState(false);
+  const [vncStatus, setVncStatus] = useState<'idle' | 'connecting' | 'connected' | 'disconnected' | 'error'>('idle');
+  const [vncError, setVncError] = useState('');
   const vncContainerRef = useRef<HTMLDivElement>(null);
   const rfbRef = useRef<RFB | null>(null);
 
@@ -93,11 +42,13 @@ export default function VMDetail() {
       try {
         const result = await getVM(id!, namespace!);
         if (mounted) {
-          // API returns { vm: VM } — normalize field names
+          // API returns { vm: VM }.
           const raw = result.vm;
           const normalized: VM = {
             ...raw,
-            status: raw.state || raw.status,          // API uses "state"
+            // The gRPC response uses "state" (proto field); the list/ws path
+            // uses "status". Normalize so both sources produce a "status" field.
+            status: raw.state || raw.status,
             memory_mib: Number(raw.memory_mib) || 0,   // API may return string
             cpu_cores: Number(raw.cpu_cores) || 0,
           };
@@ -130,9 +81,19 @@ export default function VMDetail() {
     }
   }, [vm?.status]);
 
+  // ESC key exits VNC fullscreen
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setVncFullscreen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   // Initialize / destroy the noVNC RFB instance when the console is toggled.
   useEffect(() => {
     if (!showConsole || !vncContainerRef.current || !vm?.id) return;
+
+    setVncStatus('connecting');
+    setVncError('');
 
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     // In development (Vite dev server on :5173), connect directly to the API
@@ -145,9 +106,34 @@ export default function VMDetail() {
       resizeSession: false,
     });
 
+    const onConnect = () => {
+      setVncStatus('connected');
+      setVncError('');
+      // Force rescale after connection is established
+      rfb.scaleViewport = true;
+    };
+
+    const onDisconnect = (e: any) => {
+      const detail = e?.detail || {};
+      const clean = detail.clean === true;
+      const reason = detail.reason || '';
+
+      if (!clean) {
+        setVncStatus('error');
+        setVncError(reason || 'VNC connection failed');
+      } else {
+        setVncStatus('disconnected');
+      }
+    };
+
+    rfb.addEventListener('connect', onConnect);
+    rfb.addEventListener('disconnect', onDisconnect);
+
     rfbRef.current = rfb;
 
     return () => {
+      rfb.removeEventListener('connect', onConnect);
+      rfb.removeEventListener('disconnect', onDisconnect);
       rfb.disconnect();
       rfbRef.current = null;
     };
@@ -237,7 +223,7 @@ export default function VMDetail() {
       </div>
 
       {/* Controls & Console */}
-      <div className="rounded-xl border border-[#1e293b] bg-[#0d1117] overflow-hidden mb-6">
+      <div className="rounded-xl border border-[#1e293b] bg-[#0d1117] mb-6 max-w-3xl max-h-3xl">
         {/* Header row */}
         <div className="flex items-center gap-3 px-5 py-2.5 border-b border-[#1e293b]">
           <h3 className="text-xs font-semibold text-[#5c6370] uppercase tracking-wider">
@@ -274,16 +260,88 @@ export default function VMDetail() {
                 {showConsole ? 'Hide' : 'Console'}
               </button>
             )}
+            {showConsole && vm.status === 'VM_STATE_RUNNING' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setVncFullscreen((v) => !v);
+                  // Force rescale after DOM update
+                  setTimeout(() => { if (rfbRef.current) rfbRef.current.scaleViewport = true; }, 100);
+                }}
+                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border border-[#30363d] bg-[#1e293b] text-[#8b949e] hover:border-[#58a6ff] hover:text-[#e6edf3] transition-colors"
+                title={vncFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+              >
+                {vncFullscreen ? (
+                  <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                ) : (
+                  <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                  </svg>
+                )}
+              </button>
+            )}
           </div>
         </div>
 
         {/* VNC Console */}
         {showConsole && vm.status === 'VM_STATE_RUNNING' && (
-          <div
-            ref={vncContainerRef}
-            className="vnc-viewport w-full bg-[#000000]"
-            style={{ height: '520px', overflow: 'hidden' }}
-          />
+          <>
+            {/* Connecting overlay */}
+            {vncStatus === 'connecting' && (
+              <div className="flex items-center justify-center bg-[#000000]" style={{ height: '480px' }}>
+                <div className="flex flex-col items-center gap-3">
+                  <div className="w-6 h-6 border-2 border-[#1e293b] border-t-blue-500 rounded-full animate-spin" />
+                  <p className="text-xs text-[#8b949e]">Connecting to remote console...</p>
+                </div>
+              </div>
+            )}
+            {/* Error state */}
+            {vncStatus === 'error' && (
+              <div className="flex items-center justify-center bg-[#0d1117] border border-red-500/20 rounded-lg" style={{ height: '480px' }}>
+                <div className="flex flex-col items-center gap-3 p-6">
+                  <svg className="w-8 h-8 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <p className="text-sm text-red-400 text-center">{vncError || 'Console connection failed'}</p>
+                  <button
+                    type="button"
+                    onClick={() => setShowConsole(false)}
+                    className="text-xs text-[#8b949e] hover:text-[#e6edf3] underline underline-offset-2"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            )}
+            {/* Disconnected overlay (clean disconnect while tab still shown) */}
+            {vncStatus === 'disconnected' && (
+              <div className="flex items-center justify-center bg-[#000000]" style={{ height: '480px' }}>
+                <p className="text-xs text-[#5c6370]">Console disconnected</p>
+              </div>
+            )}
+            {/* The actual noVNC canvas — always rendered so RFB can attach */}
+            <div
+              ref={vncContainerRef}
+              className={`vnc-viewport bg-[#000000]${vncFullscreen ? ' fixed inset-0 z-50' : ''}`}
+              style={{
+                width: vncFullscreen ? '100vw' : '100%',
+                height: vncFullscreen ? '100vh' : '500px',
+                overflow: 'hidden',
+              }}
+            />
+            {vncFullscreen && (
+              <button
+                type="button"
+                onClick={() => setVncFullscreen(false)}
+                className="fixed top-4 right-4 z-[60] px-3 py-1.5 text-xs font-medium text-white bg-[#1e293b]/90 border border-[#30363d] rounded-md hover:bg-[#30363d] backdrop-blur-sm transition-colors"
+                title="Exit fullscreen (Esc)"
+              >
+                Exit fullscreen
+              </button>
+            )}
+          </>
         )}
       </div>
 
