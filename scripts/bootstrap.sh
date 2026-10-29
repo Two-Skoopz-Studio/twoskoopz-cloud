@@ -143,8 +143,16 @@ for dir in $(find /var/lib/rancher/k3s/data -type d -name "bin"); do
 done
 
 # Map the configuration directory for Multus
+mkdir -p /etc/cni
 mkdir -p /var/lib/rancher/k3s/agent/etc/cni/net.d
-rm -rf /etc/cni/net.d
+
+if [ -L /etc/cni/net.d ]; then
+    rm /etc/cni/net.d
+elif [ -e /etc/cni/net.d ]; then
+    echo "ERROR: /etc/cni/net.d exists and is not a symlink."
+    exit 1
+fi
+
 ln -s /var/lib/rancher/k3s/agent/etc/cni/net.d /etc/cni/net.d
 
 # --- 7. Install Multus & Mirror Shim to K3s ---
