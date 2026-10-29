@@ -106,6 +106,21 @@ echo "--> Installing K3s..."
 curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="server" sh -s - --token "$K3S_TOKEN"
 
 # --- 4. Configure Kubeconfig for the New User ---
+echo "--> Waiting for K3s kubeconfig..."
+
+for i in $(seq 1 30); do
+    if [ -s /etc/rancher/k3s/k3s.yaml ]; then
+        break
+    fi
+    sleep 2
+done
+
+if [ ! -s /etc/rancher/k3s/k3s.yaml ]; then
+    echo "ERROR: K3s kubeconfig was not generated."
+    echo "Check logs: sudo journalctl -u k3s -n 100 --no-pager"
+    exit 1
+fi
+
 echo "--> Configuring kubeconfig for $ADMIN_USER..."
 mkdir -p "$ADMIN_HOME/.kube"
 cp /etc/rancher/k3s/k3s.yaml "$ADMIN_HOME/.kube/config"
